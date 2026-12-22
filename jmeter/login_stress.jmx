@@ -93,7 +93,6 @@
               <assertions>true</assertions>
               <subresults>true</subresults>
               <responseData>false</responseData>
-              <responderDataOnError>false</responderDataOnError>
               <samplerData>false</samplerData>
               <xml>false</xml>
               <fieldNames>true</fieldNames>
