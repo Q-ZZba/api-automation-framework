@@ -1,0 +1,118 @@
+name: API Automation CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  api-test:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root123
+          MYSQL_DATABASE: api_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot123"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      ENV: test
+      BASE_URL: http://127.0.0.1:5000
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root123
+      MYSQL_DB: api_test
+      MYSQL_ENABLE: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install MySQL client
+        run: sudo apt-get update && sudo apt-get install -y mysql-client
+
+      - name: Init MySQL schema
+        run: mysql -h127.0.0.1 -uroot -proot123 < sql/init.sql
+
+      - name: Start Mock API
+        run: |
+          nohup python mock_api/app.py > mock_api.log 2>&1 &
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:5000/health; then
+              echo "Mock API is ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Mock API failed to start"
+          cat mock_api.log
+          exit 1
+
+      - name: Run pytest
+        run: pytest --alluredir=reports/allure-results
+
+      - name: Install Allure CLI
+        if: always()
+        run: |
+          curl -fsSL -o /tmp/allure.tgz https://github.com/allure-framework/allure2/releases/download/2.30.0/allure-2.30.0.tgz
+          sudo tar -xzf /tmp/allure.tgz -C /opt
+          sudo ln -sf /opt/allure-2.30.0/bin/allure /usr/local/bin/allure
+          allure --version
+
+      - name: Generate Allure Report
+        if: always()
+        run: allure generate reports/allure-results -o reports/allure-report --clean
+
+      - name: Upload Allure Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: reports/allure-report
+
+      - name: Setup Java for JMeter
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install JMeter
+        run: |
+          curl -fsSL -o /tmp/jmeter.tgz https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz
+          sudo tar -xzf /tmp/jmeter.tgz -C /opt
+          echo "/opt/apache-jmeter-5.6.3/bin" >> "$GITHUB_PATH"
+
+      - name: Run JMeter smoke
+        run: |
+          mkdir -p jmeter/results
+          jmeter -n -t jmeter/login_stress.jmx -l jmeter/results/login.jtl -j jmeter/results/jmeter.log
+          echo "==== JMeter log (tail) ===="
+          tail -n 40 jmeter/results/jmeter.log
+
+      - name: Upload JMeter results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmeter-results
+          path: jmeter/results

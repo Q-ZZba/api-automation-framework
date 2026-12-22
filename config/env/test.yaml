@@ -1,0 +1,13 @@
+env: test
+base_url: http://127.0.0.1:5000
+timeout: 10
+headers:
+  Content-Type: application/json
+  User-Agent: api-automation-framework/1.0
+mysql:
+  host: 127.0.0.1
+  port: 3306
+  user: root
+  password: root123
+  database: api_test
+  charset: utf8mb4

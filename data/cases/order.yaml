@@ -1,0 +1,48 @@
+cases:
+  - case_id: create_order_success
+    title: 登录后创建订单并校验 MySQL
+    mark: mysql
+    need_login: true
+    login:
+      username: tester
+      password: Test@123
+    request:
+      method: POST
+      path: /api/orders
+      json:
+        product_name: MacBook Pro
+        amount: 12999.00
+    expect:
+      status_code: 201
+      json:
+        code: 0
+        msg: order created
+      jsonpath:
+        $.data.status: created
+        $.data.product_name: MacBook Pro
+    db_check:
+      # order_id 由接口动态返回，测试代码会把 %s 绑定为实际 order_id
+      sql: SELECT user_id, product_name, CAST(amount AS CHAR) AS amount, status FROM orders WHERE order_id=%s
+      use_response_order_id: true
+      expect:
+        user_id: 2
+        product_name: MacBook Pro
+        amount: "12999.00"
+        status: created
+
+  - case_id: create_order_missing_param
+    title: 缺少商品名创建订单失败
+    mark: regression
+    need_login: true
+    login:
+      username: tester
+      password: Test@123
+    request:
+      method: POST
+      path: /api/orders
+      json:
+        amount: 99.00
+    expect:
+      status_code: 400
+      json:
+        code: 1003

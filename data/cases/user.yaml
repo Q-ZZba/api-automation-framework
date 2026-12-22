@@ -1,0 +1,30 @@
+cases:
+  - case_id: profile_with_token
+    title: 携带 token 查询个人信息
+    mark: smoke
+    need_login: true
+    login:
+      username: admin
+      password: Admin@123
+    request:
+      method: GET
+      path: /api/user/profile
+    expect:
+      status_code: 200
+      json:
+        code: 0
+      jsonpath:
+        $.data.username: admin
+        $.data.role: admin
+
+  - case_id: profile_without_token
+    title: 未登录查询个人信息失败
+    mark: regression
+    need_login: false
+    request:
+      method: GET
+      path: /api/user/profile
+    expect:
+      status_code: 401
+      json:
+        code: 1002

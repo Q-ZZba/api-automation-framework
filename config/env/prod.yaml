@@ -1,0 +1,13 @@
+env: prod
+base_url: https://api.example.com
+timeout: 15
+headers:
+  Content-Type: application/json
+  User-Agent: api-automation-framework/1.0
+mysql:
+  host: 127.0.0.1
+  port: 3306
+  user: readonly
+  password: change_me
+  database: api_prod
+  charset: utf8mb4

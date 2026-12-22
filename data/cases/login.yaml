@@ -1,0 +1,56 @@
+cases:
+  - case_id: login_success_admin
+    title: 管理员登录成功
+    mark: smoke
+    request:
+      method: POST
+      path: /api/login
+      json:
+        username: admin
+        password: Admin@123
+    expect:
+      status_code: 200
+      json:
+        code: 0
+        msg: login success
+      jsonpath:
+        $.data.username: admin
+        $.data.role: admin
+    db_check:
+      sql: SELECT username, role, status FROM users WHERE username=%s
+      args: [admin]
+      expect:
+        username: admin
+        role: admin
+        status: 1
+
+  - case_id: login_success_tester
+    title: 测试账号登录成功
+    mark: smoke
+    request:
+      method: POST
+      path: /api/login
+      json:
+        username: tester
+        password: Test@123
+    expect:
+      status_code: 200
+      json:
+        code: 0
+      jsonpath:
+        $.data.username: tester
+
+  - case_id: login_wrong_password
+    title: 密码错误登录失败
+    mark: regression
+    request:
+      method: POST
+      path: /api/login
+      json:
+        username: admin
+        password: wrong
+    expect:
+      status_code: 401
+      json:
+        code: 1001
+        msg: 用户名或密码错误
